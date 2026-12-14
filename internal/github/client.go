@@ -694,14 +694,16 @@ func (node *graphQLActivityNode) unresolvedThreadLabel() string {
 			count++
 		}
 	}
+	if node.ReviewThreads.PageInfo.HasPreviousPage {
+		if count == 0 {
+			return "?"
+		}
+		return strconv.Itoa(count) + "+"
+	}
 	if count == 0 {
 		return ""
 	}
-	label := strconv.Itoa(count)
-	if node.ReviewThreads.PageInfo.HasPreviousPage {
-		label += "+"
-	}
-	return label
+	return strconv.Itoa(count)
 }
 
 type graphQLActivityCandidates struct {

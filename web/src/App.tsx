@@ -196,7 +196,14 @@ export function WorkItemRow({
                   {status}
                 </span>
                 {item.unresolvedThreads ? (
-                  <span className="unresolved-threads" title="Unresolved review threads">
+                  <span
+                    className="unresolved-threads"
+                    title={
+                      item.unresolvedThreads === "?"
+                        ? "Last 100 threads resolved. Earlier threads unchecked."
+                        : "Unresolved review threads"
+                    }
+                  >
                     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                       <path
                         d="M3 2h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7l-4 3v-3a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z"
