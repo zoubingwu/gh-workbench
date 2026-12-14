@@ -103,6 +103,7 @@ type WorkItem struct {
 	CreatedAt           time.Time           `json:"createdAt"`
 	UpdatedAt           time.Time           `json:"updatedAt"`
 	IsDraft             bool                `json:"isDraft"`
+	UnresolvedThreads   int                 `json:"unresolvedThreads,omitempty"`
 	ReviewDecision      string              `json:"reviewDecision"`
 	MergeState          string              `json:"mergeState"`
 	NeedsReview         bool                `json:"needsReview"`
@@ -140,6 +141,7 @@ type ActivityTarget struct {
 }
 
 type ActivityResult struct {
+	UnresolvedThreads   int
 	Activity            *Activity
 	LatestCommit        *Activity
 	LatestReviewComment *Activity

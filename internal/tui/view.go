@@ -19,6 +19,7 @@ const (
 	ansiBlack       = "\x1b[30m"
 	ansiRed         = "\x1b[31m"
 	ansiGreen       = "\x1b[32m"
+	ansiOrange      = "\x1b[38;5;208m"
 	ansiYellow      = "\x1b[33m"
 	ansiCyan        = "\x1b[36m"
 	ansiBrightWhite = "\x1b[97m"
@@ -270,6 +271,9 @@ func (m terminalModel) itemTitleLine(
 	if item.Kind == model.ItemKindPullRequest {
 		status := workItemStatus(item)
 		line += style(status, statusColor(status)) + " "
+		if item.UnresolvedThreads > 0 {
+			line += style(fmt.Sprintf("💬 %d", item.UnresolvedThreads), ansiOrange) + " "
+		}
 	}
 	line += title
 	summary := itemSummary(item)
