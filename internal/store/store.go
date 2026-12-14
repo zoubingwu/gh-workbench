@@ -76,6 +76,7 @@ CREATE TABLE IF NOT EXISTS work_items (
 	additions INTEGER NOT NULL DEFAULT 0,
 	deletions INTEGER NOT NULL DEFAULT 0,
 	labels_json TEXT NOT NULL DEFAULT '[]',
+	unresolved_threads TEXT NOT NULL DEFAULT '',
 	latest_activity_json TEXT,
 	latest_commit_json TEXT,
 	latest_review_comment_json TEXT,
@@ -255,6 +256,7 @@ func (s *Store) migrateWorkItemColumns(ctx context.Context) error {
 		{name: "additions", sql: "ALTER TABLE work_items ADD COLUMN additions INTEGER NOT NULL DEFAULT 0"},
 		{name: "deletions", sql: "ALTER TABLE work_items ADD COLUMN deletions INTEGER NOT NULL DEFAULT 0"},
 		{name: "labels_json", sql: "ALTER TABLE work_items ADD COLUMN labels_json TEXT NOT NULL DEFAULT '[]'"},
+		{name: "unresolved_threads", sql: "ALTER TABLE work_items ADD COLUMN unresolved_threads TEXT NOT NULL DEFAULT ''"},
 		{name: "latest_activity_json", sql: "ALTER TABLE work_items ADD COLUMN latest_activity_json TEXT"},
 		{name: "latest_commit_json", sql: "ALTER TABLE work_items ADD COLUMN latest_commit_json TEXT"},
 		{name: "latest_review_comment_json", sql: "ALTER TABLE work_items ADD COLUMN latest_review_comment_json TEXT"},
@@ -1024,9 +1026,7 @@ func (s *Store) ReplaceActivity(
 	repository string,
 	number int,
 	expectedRevision int64,
-	activity *model.Activity,
-	latestCommit *model.Activity,
-	latestReviewComment *model.Activity,
+	result model.ActivityResult,
 ) (bool, bool, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -1036,6 +1036,7 @@ func (s *Store) ReplaceActivity(
 
 	var (
 		revision              int64
+		existingThreads       string
 		existingActivity      sql.NullString
 		existingCommit        sql.NullString
 		existingReviewComment sql.NullString
@@ -1044,6 +1045,7 @@ func (s *Store) ReplaceActivity(
 		ctx,
 		`SELECT
 			poll_resources.revision,
+			work_items.unresolved_threads,
 			work_items.latest_activity_json,
 			work_items.latest_commit_json,
 			work_items.latest_review_comment_json
@@ -1058,6 +1060,7 @@ func (s *Store) ReplaceActivity(
 		model.ResourceKindActivity,
 	).Scan(
 		&revision,
+		&existingThreads,
 		&existingActivity,
 		&existingCommit,
 		&existingReviewComment,
@@ -1076,17 +1079,17 @@ func (s *Store) ReplaceActivity(
 		return false, false, nil
 	}
 
-	encodedActivity, err := encodeActivity(activity)
+	encodedActivity, err := encodeActivity(result.Activity)
 	if err != nil {
 		return false, false, fmt.Errorf("encode activity for item %d: %w", number, err)
 	}
-	encodedCommit, err := encodeActivity(latestCommit)
+	encodedCommit, err := encodeActivity(result.LatestCommit)
 	if err != nil {
 		return false, false, fmt.Errorf("encode commit for item %d: %w", number, err)
 	}
 	encodedReviewComment := sql.NullString{String: "null", Valid: true}
-	if latestReviewComment != nil {
-		encodedReviewComment, err = encodeActivity(latestReviewComment)
+	if result.LatestReviewComment != nil {
+		encodedReviewComment, err = encodeActivity(result.LatestReviewComment)
 		if err != nil {
 			return false, false, fmt.Errorf(
 				"encode review comment for item %d: %w",
@@ -1095,8 +1098,8 @@ func (s *Store) ReplaceActivity(
 			)
 		}
 	}
-	activityChanged := existingActivity != encodedActivity
-	if !activityChanged &&
+	visibleChanged := existingActivity != encodedActivity || existingThreads != result.UnresolvedThreads
+	if !visibleChanged &&
 		existingCommit == encodedCommit &&
 		existingReviewComment == encodedReviewComment {
 		return false, true, nil
@@ -1106,10 +1109,12 @@ func (s *Store) ReplaceActivity(
 		ctx,
 		`UPDATE work_items
 		SET
+			unresolved_threads = ?,
 			latest_activity_json = ?,
 			latest_commit_json = ?,
 			latest_review_comment_json = ?
 		WHERE repository = ? AND number = ?`,
+		result.UnresolvedThreads,
 		encodedActivity,
 		encodedCommit,
 		encodedReviewComment,
@@ -1121,7 +1126,7 @@ func (s *Store) ReplaceActivity(
 	if err := tx.Commit(); err != nil {
 		return false, false, fmt.Errorf("commit activity reconciliation: %w", err)
 	}
-	return activityChanged, true, nil
+	return visibleChanged, true, nil
 }
 
 type queryer interface {
@@ -1444,7 +1449,8 @@ func (s *Store) loadItems(
 			deletions,
 			labels_json,
 			latest_activity_json,
-			latest_commit_json
+			latest_commit_json,
+			unresolved_threads
 		FROM work_items
 		WHERE (repository = ? OR repository GLOB ?)
 			AND missing_polls <= ?
@@ -1490,6 +1496,7 @@ func (s *Store) loadItems(
 			&labelsJSON,
 			&activityJSON,
 			&commitJSON,
+			&item.UnresolvedThreads,
 		); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("scan snapshot work item: %w", err)

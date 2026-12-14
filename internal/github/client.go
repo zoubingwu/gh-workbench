@@ -526,6 +526,7 @@ func (c *Client) FetchLatestActivities(
 			activity = laterActivity(activity, inline)
 		}
 		results = append(results, model.ActivityResult{
+			UnresolvedThreads:   candidates.UnresolvedThreads,
 			Activity:            activity,
 			LatestCommit:        latestCommit,
 			LatestReviewComment: latestReviewComment,
@@ -679,16 +680,38 @@ func (c *Client) fetchActivityBatch(
 		if node == nil || node.ID == "" {
 			continue
 		}
-		activities[node.ID] = latestGraphQLActivities(node)
+		candidates := latestGraphQLActivities(node)
+		candidates.UnresolvedThreads = node.unresolvedThreadLabel()
+		activities[node.ID] = candidates
 	}
 	return activities, nil
 }
 
+func (node *graphQLActivityNode) unresolvedThreadLabel() string {
+	var count int
+	for _, thread := range node.ReviewThreads.Nodes {
+		if !thread.IsResolved {
+			count++
+		}
+	}
+	if node.ReviewThreads.PageInfo.HasPreviousPage {
+		if count == 0 {
+			return "?"
+		}
+		return strconv.Itoa(count) + "+"
+	}
+	if count == 0 {
+		return ""
+	}
+	return strconv.Itoa(count)
+}
+
 type graphQLActivityCandidates struct {
-	Latest        *model.Activity
-	LatestCommit  *model.Activity
-	LatestComment *model.Activity
-	LatestReview  *model.Activity
+	UnresolvedThreads string
+	Latest            *model.Activity
+	LatestCommit      *model.Activity
+	LatestComment     *model.Activity
+	LatestReview      *model.Activity
 }
 
 func latestGraphQLActivities(
@@ -1295,6 +1318,10 @@ query LatestActivities($ids: [ID!]!) {
           ...PullRequestCommitActivity
         }
       }
+      reviewThreads(last: 100) {
+        nodes { isResolved }
+        pageInfo { hasPreviousPage }
+      }
       latestReview: timelineItems(last: 1, itemTypes: [
         PULL_REQUEST_REVIEW
       ]) {
@@ -1378,6 +1405,14 @@ type graphQLActivityResponse struct {
 }
 
 type graphQLActivityNode struct {
+	ReviewThreads struct {
+		Nodes []struct {
+			IsResolved bool `json:"isResolved"`
+		} `json:"nodes"`
+		PageInfo struct {
+			HasPreviousPage bool `json:"hasPreviousPage"`
+		} `json:"pageInfo"`
+	} `json:"reviewThreads"`
 	TypeName  string    `json:"__typename"`
 	ID        string    `json:"id"`
 	URL       string    `json:"url"`

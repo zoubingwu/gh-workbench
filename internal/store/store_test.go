@@ -536,9 +536,7 @@ func TestStorePersistsLatestActivityAcrossDiscoveryRefresh(t *testing.T) {
 		item.RepositoryKey,
 		item.Number,
 		activityResource.Revision,
-		activity,
-		commit,
-		reviewComment,
+		model.ActivityResult{Activity: activity, LatestCommit: commit, LatestReviewComment: reviewComment},
 	)
 	if err != nil {
 		t.Fatalf("ReplaceActivity() error = %v", err)
@@ -562,9 +560,7 @@ func TestStorePersistsLatestActivityAcrossDiscoveryRefresh(t *testing.T) {
 		item.RepositoryKey,
 		item.Number,
 		activityResource.Revision,
-		activity,
-		nextCommit,
-		reviewComment,
+		model.ActivityResult{Activity: activity, LatestCommit: nextCommit, LatestReviewComment: reviewComment},
 	)
 	if err != nil {
 		t.Fatalf("ReplaceActivity() commit cursor update error = %v", err)
@@ -1177,9 +1173,7 @@ func TestStaleActivityPollDoesNotOverwriteHotReset(t *testing.T) {
 		item.RepositoryKey,
 		item.Number,
 		stale.Revision,
-		initial,
-		nil,
-		nil,
+		model.ActivityResult{Activity: initial},
 	)
 	if err != nil {
 		t.Fatalf("seed activity error: %v", err)
@@ -1209,9 +1203,7 @@ func TestStaleActivityPollDoesNotOverwriteHotReset(t *testing.T) {
 		item.RepositoryKey,
 		item.Number,
 		stale.Revision,
-		staleActivity,
-		nil,
-		nil,
+		model.ActivityResult{Activity: staleActivity},
 	)
 	if err != nil {
 		t.Fatalf("stale activity replacement error: %v", err)
@@ -1466,9 +1458,7 @@ func TestOpenClearsActivityETagWithoutReviewCommentCache(t *testing.T) {
 		item.RepositoryKey,
 		item.Number,
 		activityResource.Revision,
-		nil,
-		nil,
-		nil,
+		model.ActivityResult{},
 	)
 	if err != nil {
 		t.Fatalf("ReplaceActivity() with empty review cache error = %v", err)

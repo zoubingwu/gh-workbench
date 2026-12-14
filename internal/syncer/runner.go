@@ -60,9 +60,7 @@ type Storage interface {
 		string,
 		int,
 		int64,
-		*model.Activity,
-		*model.Activity,
-		*model.Activity,
+		model.ActivityResult,
 	) (bool, bool, error)
 	SavePollResource(context.Context, model.PollResource) error
 	SavePollResources(context.Context, []model.PollResource) error
@@ -388,9 +386,7 @@ func (r *Runner) pollActivities(
 			resource.Repository,
 			resource.Number,
 			resource.Revision,
-			result.Activity,
-			result.LatestCommit,
-			result.LatestReviewComment,
+			result,
 		)
 		if err != nil {
 			outcomes = append(outcomes, pollResourceOutcome{

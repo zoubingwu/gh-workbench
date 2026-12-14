@@ -400,6 +400,15 @@ h1 {
   font-weight: 600;
 }
 
+.unresolved-threads {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #bc4c00;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .item-summary {
   display: inline-flex;
   flex-wrap: wrap;
