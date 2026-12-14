@@ -48,7 +48,7 @@ export type WorkItem = {
   updatedAt: string;
   isDraft: boolean;
   reviewDecision: string;
-  unresolvedThreads?: number;
+  unresolvedThreads?: string;
   mergeState: string;
   needsReview: boolean;
   additions: number;

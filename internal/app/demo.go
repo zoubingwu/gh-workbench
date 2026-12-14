@@ -101,7 +101,7 @@ func (b *demoBackend) Snapshot(
 		demoViewer,
 		3*time.Minute,
 	)
-	approved.UnresolvedThreads = 1
+	approved.UnresolvedThreads = "1"
 	approved.ReviewDecision = "APPROVED"
 	approved.MergeState = "CLEAN"
 	approved.Additions = 184
@@ -134,7 +134,7 @@ func (b *demoBackend) Snapshot(
 		demoViewer,
 		14*time.Minute,
 	)
-	changesRequested.UnresolvedThreads = 3
+	changesRequested.UnresolvedThreads = "3+"
 	changesRequested.ReviewDecision = "CHANGES_REQUESTED"
 	changesRequested.MergeState = "BLOCKED"
 	changesRequested.Additions = 128

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -633,64 +632,11 @@ func (c *Client) fetchActivityBatch(
 	ctx context.Context,
 	ids []string,
 ) (map[string]graphQLActivityCandidates, error) {
-	nodes, err := c.fetchActivityNodes(ctx, latestActivitiesQuery, graphQLActivityVariables{IDs: ids})
-	if err != nil {
-		return nil, err
-	}
-	activities := make(map[string]graphQLActivityCandidates, len(nodes))
-	for _, node := range nodes {
-		if node == nil || node.ID == "" {
-			continue
-		}
-		candidates := latestGraphQLActivities(node)
-		candidates.UnresolvedThreads, err = c.countUnresolvedThreads(ctx, node)
-		if err != nil {
-			return nil, err
-		}
-		activities[node.ID] = candidates
-	}
-	return activities, nil
-}
-
-func (c *Client) countUnresolvedThreads(ctx context.Context, node *graphQLActivityNode) (int, error) {
-	var count int
-	var cursor string
-	for {
-		for _, thread := range node.ReviewThreads.Nodes {
-			if !thread.IsResolved {
-				count++
-			}
-		}
-		page := node.ReviewThreads.PageInfo
-		if !page.HasNextPage {
-			return count, nil
-		}
-		if page.EndCursor == "" || page.EndCursor == cursor {
-			return 0, errors.New("missing or repeated GitHub review thread cursor")
-		}
-		cursor = page.EndCursor
-		nodes, err := c.fetchActivityNodes(ctx, reviewThreadsQuery, graphQLActivityVariables{
-			IDs:   []string{node.ID},
-			After: cursor,
-		})
-		if err != nil {
-			return 0, err
-		}
-		if len(nodes) != 1 || nodes[0] == nil || nodes[0].ID != node.ID {
-			return 0, errors.New("missing GitHub pull request while paging review threads")
-		}
-		node = nodes[0]
-	}
-}
-
-func (c *Client) fetchActivityNodes(
-	ctx context.Context,
-	query string,
-	variables graphQLActivityVariables,
-) ([]*graphQLActivityNode, error) {
 	body, err := json.Marshal(graphQLActivityRequest{
-		Query:     query,
-		Variables: variables,
+		Query: latestActivitiesQuery,
+		Variables: graphQLActivityVariables{
+			IDs: ids,
+		},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("encode GitHub activity request: %w", err)
@@ -726,11 +672,40 @@ func (c *Client) fetchActivityNodes(
 		return nil, err
 	}
 
-	return result.Data.Nodes, nil
+	activities := make(
+		map[string]graphQLActivityCandidates,
+		len(result.Data.Nodes),
+	)
+	for _, node := range result.Data.Nodes {
+		if node == nil || node.ID == "" {
+			continue
+		}
+		candidates := latestGraphQLActivities(node)
+		candidates.UnresolvedThreads = node.unresolvedThreadLabel()
+		activities[node.ID] = candidates
+	}
+	return activities, nil
+}
+
+func (node *graphQLActivityNode) unresolvedThreadLabel() string {
+	var count int
+	for _, thread := range node.ReviewThreads.Nodes {
+		if !thread.IsResolved {
+			count++
+		}
+	}
+	if count == 0 {
+		return ""
+	}
+	label := strconv.Itoa(count)
+	if node.ReviewThreads.PageInfo.HasPreviousPage {
+		label += "+"
+	}
+	return label
 }
 
 type graphQLActivityCandidates struct {
-	UnresolvedThreads int
+	UnresolvedThreads string
 	Latest            *model.Activity
 	LatestCommit      *model.Activity
 	LatestComment     *model.Activity
@@ -1191,19 +1166,6 @@ query RelevantOpenItems($query: String!, $after: String) {
   }
 }`
 
-const reviewThreadsQuery = `
-query ReviewThreads($ids: [ID!]!, $after: String!) {
-  nodes(ids: $ids) {
-    id
-    ... on PullRequest {
-      reviewThreads(first: 100, after: $after) {
-        nodes { isResolved }
-        pageInfo { hasNextPage endCursor }
-      }
-    }
-  }
-}`
-
 const latestActivitiesQuery = `
 query LatestActivities($ids: [ID!]!) {
   nodes(ids: $ids) {
@@ -1354,9 +1316,9 @@ query LatestActivities($ids: [ID!]!) {
           ...PullRequestCommitActivity
         }
       }
-      reviewThreads(first: 100) {
+      reviewThreads(last: 100) {
         nodes { isResolved }
-        pageInfo { hasNextPage endCursor }
+        pageInfo { hasPreviousPage }
       }
       latestReview: timelineItems(last: 1, itemTypes: [
         PULL_REQUEST_REVIEW
@@ -1416,8 +1378,7 @@ type graphQLActivityRequest struct {
 }
 
 type graphQLActivityVariables struct {
-	After string   `json:"after,omitempty"`
-	IDs   []string `json:"ids"`
+	IDs []string `json:"ids"`
 }
 
 type graphQLSearchResponse struct {
@@ -1447,8 +1408,7 @@ type graphQLActivityNode struct {
 			IsResolved bool `json:"isResolved"`
 		} `json:"nodes"`
 		PageInfo struct {
-			HasNextPage bool   `json:"hasNextPage"`
-			EndCursor   string `json:"endCursor"`
+			HasPreviousPage bool `json:"hasPreviousPage"`
 		} `json:"pageInfo"`
 	} `json:"reviewThreads"`
 	TypeName  string    `json:"__typename"`

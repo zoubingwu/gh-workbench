@@ -271,8 +271,8 @@ func (m terminalModel) itemTitleLine(
 	if item.Kind == model.ItemKindPullRequest {
 		status := workItemStatus(item)
 		line += style(status, statusColor(status)) + " "
-		if item.UnresolvedThreads > 0 {
-			line += style(fmt.Sprintf("💬 %d", item.UnresolvedThreads), ansiOrange) + " "
+		if item.UnresolvedThreads != "" {
+			line += style("💬 "+item.UnresolvedThreads, ansiOrange) + " "
 		}
 	}
 	line += title

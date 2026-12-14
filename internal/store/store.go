@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS work_items (
 	additions INTEGER NOT NULL DEFAULT 0,
 	deletions INTEGER NOT NULL DEFAULT 0,
 	labels_json TEXT NOT NULL DEFAULT '[]',
-	unresolved_threads INTEGER NOT NULL DEFAULT 0,
+	unresolved_threads TEXT NOT NULL DEFAULT '',
 	latest_activity_json TEXT,
 	latest_commit_json TEXT,
 	latest_review_comment_json TEXT,
@@ -256,7 +256,7 @@ func (s *Store) migrateWorkItemColumns(ctx context.Context) error {
 		{name: "additions", sql: "ALTER TABLE work_items ADD COLUMN additions INTEGER NOT NULL DEFAULT 0"},
 		{name: "deletions", sql: "ALTER TABLE work_items ADD COLUMN deletions INTEGER NOT NULL DEFAULT 0"},
 		{name: "labels_json", sql: "ALTER TABLE work_items ADD COLUMN labels_json TEXT NOT NULL DEFAULT '[]'"},
-		{name: "unresolved_threads", sql: "ALTER TABLE work_items ADD COLUMN unresolved_threads INTEGER NOT NULL DEFAULT 0"},
+		{name: "unresolved_threads", sql: "ALTER TABLE work_items ADD COLUMN unresolved_threads TEXT NOT NULL DEFAULT ''"},
 		{name: "latest_activity_json", sql: "ALTER TABLE work_items ADD COLUMN latest_activity_json TEXT"},
 		{name: "latest_commit_json", sql: "ALTER TABLE work_items ADD COLUMN latest_commit_json TEXT"},
 		{name: "latest_review_comment_json", sql: "ALTER TABLE work_items ADD COLUMN latest_review_comment_json TEXT"},
@@ -1036,7 +1036,7 @@ func (s *Store) ReplaceActivity(
 
 	var (
 		revision              int64
-		existingThreads       int
+		existingThreads       string
 		existingActivity      sql.NullString
 		existingCommit        sql.NullString
 		existingReviewComment sql.NullString
